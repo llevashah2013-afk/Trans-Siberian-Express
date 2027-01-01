@@ -32,7 +32,7 @@ function newLoco() {
   return { loco: new SIM.systems.Locomotive(cfg, bus), bus: bus, cfg: cfg };
 }
 
-/* Быстрый корректный запуск. */
+/* Быстрый корректный запуск: с заряженной ТМ (как после чек-листа). */
 function quickStart(L) {
   L.execute('battery_toggle');
   L.update(0.05, {});
@@ -48,6 +48,11 @@ function quickStart(L) {
   L.execute('bv_toggle');
   L.update(0.05, {});
   L.execute('handbrake_toggle');
+  L.update(0.05, {});
+  // как будто ТМ уже зарядили краном до поездного
+  L.setBrakeValve(0);
+  L.air.bp = 5.0;
+  L.air.bc = 0;
   L.update(0.05, {});
   L.traction.setReverser('fwd');
 }
@@ -153,6 +158,7 @@ function drive(L, steps, dt) {
   state.trainMassT = 900;
   var phys = new SIM.physics.TrainPhysics(t.cfg, t.bus);
   for (var i = 0; i < 400; i++) {
+    if (L.alsn.state === 'signal') L.alsn.pressVigilance();
     L.update(0.05, {});
     phys.update(0.05, L, state);
   }
