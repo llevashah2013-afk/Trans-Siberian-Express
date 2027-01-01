@@ -16,7 +16,7 @@ var files = [
   'js/physics/train.js',
   'js/core/state.js',
 ];
-files.forEach(function (f) { require(path.join(__dirname, '..', f)); });
+files.forEach(function (f) { require(path.join(__dirname, '..', '..', f)); });
 
 var SIM = globalThis.SIM;
 var passed = 0, failed = 0;
