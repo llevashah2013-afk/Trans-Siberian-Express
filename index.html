@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Qwaak">
+<title>Trans-Siberian-Express — симулятор электровоза ВЛ-80</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="tb-item" id="tb-mission">—</div>
+    <div class="tb-item" id="tb-clock">00:00</div>
+    <div class="tb-item" id="tb-speed">0 км/ч</div>
+    <div class="tb-item" id="tb-position">Позиция: 0</div>
+  </div>
+
+  <canvas id="gauges" width="560" height="220"></canvas>
+
+  <div id="lamps"></div>
+  <div id="alsn-lamp" class="lamp-off">АЛСН</div>
+
+  <div id="lever-panel">
+    <div class="lp-row"><span>Контроллер</span><div id="lp-controller" class="lp-bar"><div></div></div><span id="lp-controller-val">0</span></div>
+    <div class="lp-row"><span>Кран машиниста</span><div id="lp-brakevalve" class="lp-bar"><div></div></div><span id="lp-brakevalve-val">—</span></div>
+    <div class="lp-row"><span>Реверс</span><span id="lp-reverser">—</span></div>
+  </div>
+
+  <div id="messages"></div>
+  <div id="hint"></div>
+  <div id="crosshair"></div>
+
+  <div id="checklist" class="hidden">
+    <h3>Запуск ВЛ-80</h3>
+    <ol id="checklist-steps"></ol>
+    <p class="cl-note">Tab — скрыть. Действия строго по порядку.</p>
+  </div>
+</div>
+
+<!-- Экраны -->
+<div id="screen-menu" class="screen">
+  <div class="screen-box">
+    <h1>Trans-Siberian-Express</h1>
+    <p class="sub">Реалистичный симулятор электровоза ВЛ-80</p>
+    <div id="menu-brief" class="brief"></div>
+    <button id="btn-start" class="btn">Принять смену</button>
+    <p class="menu-help">Управление — docs/controls.md · чек-лист запуска по Tab</p>
+  </div>
+</div>
+
+<div id="screen-fail" class="screen hidden">
+  <div class="screen-box">
+    <h1 id="fail-title">Смена провалена</h1>
+    <p id="fail-reason"></p>
+    <button id="btn-restart" class="btn">Новая смена</button>
+  </div>
+</div>
+
+<div id="screen-pause" class="screen hidden">
+  <div class="screen-box">
+    <h1>Пауза</h1>
+    <p>Esc — продолжить</p>
+  </div>
+</div>
+
+<div id="fire-flash"></div>
+<div id="impact-flash"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/core/event-bus.js"></script>
+<script src="js/data/vl80-config.js"></script>
+<script src="js/core/input.js"></script>
+<script src="js/core/game-loop.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/systems/electrical.js"></script>
+<script src="js/systems/auxiliary.js"></script>
+<script src="js/systems/air.js"></script>
+<script src="js/systems/traction.js"></script>
+<script src="js/systems/alsn.js"></script>
+<script src="js/systems/fire.js"></script>
+<script src="js/systems/damage.js"></script>
+<script src="js/systems/locomotive.js"></script>
+<script src="js/physics/train.js"></script>
+<script src="js/audio/audio.js"></script>
+<script src="js/render/scene.js"></script>
+<script src="js/render/cab-model.js"></script>
+<script src="js/render/camera.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
