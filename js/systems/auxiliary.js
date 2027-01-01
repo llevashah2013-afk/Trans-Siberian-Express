@@ -19,24 +19,26 @@
     if (this.compressorEnabled) {
       this.compressorEnabled = false;
       this.bus.emit('compressor:changed', { enabled: false });
-      return;
+      return true;
     }
     if (!this._powered()) return this._fail('МК: нет питания (нужны АБ и токоприёмник)');
     if (this.damage.condition('compressor') <= 0) return this._fail('МК неисправен — требуется ремонт');
     this.compressorEnabled = true;
     this.bus.emit('compressor:changed', { enabled: true });
+    return true;
   };
 
   Auxiliary.prototype.toggleFans = function () {
     if (this.fansOn) {
       this.fansOn = false;
       this.bus.emit('fans:changed', { on: false });
-      return;
+      return true;
     }
     if (!this._powered()) return this._fail('Вентиляторы: нет питания (нужны АБ и токоприёмник)');
     if (this.damage.condition('fans') <= 0) return this._fail('Вентиляторы неисправны — требуется ремонт');
     this.fansOn = true;
     this.bus.emit('fans:changed', { on: true });
+    return true;
   };
 
   Auxiliary.prototype._powered = function () {
@@ -67,6 +69,7 @@
 
   Auxiliary.prototype._fail = function (msg) {
     this.bus.emit('aux:fail', { message: msg });
+    return false;
   };
 
   SIM.systems.Auxiliary = Auxiliary;

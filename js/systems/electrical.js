@@ -21,38 +21,39 @@
   Electrical.prototype.toggleBattery = function () {
     if (this.batteryOn) {
       this.batteryOn = false;
-      // снятие питания обесточивает всё
       if (this.pantoRaised) this.lowerPanto();
       this.bvOn = false;
     } else {
       if (this.damage.condition('battery') <= 0) return this._fail('battery', 'АБ неисправна');
       this.batteryOn = true;
-      this.bus.emit('battery:changed', { on: true });
     }
     this.bus.emit('battery:changed', { on: this.batteryOn });
+    return true;
   };
 
   Electrical.prototype.togglePanto = function () {
-    if (this.pantoRaised) return this.lowerPanto();
+    if (this.pantoRaised) { this.lowerPanto(); return true; }
     if (!this.batteryOn) return this._fail('panto', 'Нет АБ: токоприёмник не поднять');
     if (this.air.gr < this.cfg.grPantoMin) return this._fail('panto', 'Нет воздуха в ГР (' + this.air.gr.toFixed(1) + ' кгс/см²): пантограф не поднимется');
     if (this.damage.condition('panto') <= 0) return this._fail('panto', 'Токоприёмник неисправен — требуется ремонт');
     this.pantoRaised = true;
     this.bus.emit('panto:changed', { raised: true });
+    return true;
   };
 
   Electrical.prototype.lowerPanto = function () {
-    if (!this.pantoRaised) return;
+    if (!this.pantoRaised) return false;
     this.pantoRaised = false;
     this.bvOn = false; // снятие напряжения — БВ отключается
     this.bus.emit('panto:changed', { raised: false });
+    return true;
   };
 
   Electrical.prototype.toggleBV = function () {
     if (this.bvOn) {
       this.bvOn = false;
       this.bus.emit('bv:changed', { on: false });
-      return;
+      return true;
     }
     if (!this.batteryOn) return this._fail('bv', 'Нет АБ: БВ не включить');
     if (!this.pantoRaised) return this._fail('bv', 'Токоприёмник опущен: БВ не включить');
@@ -60,15 +61,17 @@
     this.bvOn = true;
     this.bvTripped = false;
     this.bus.emit('bv:changed', { on: true });
+    return true;
   };
 
   /* Срабатывание защиты (перегрузка, автостоп, пожар). */
   Electrical.prototype.tripBV = function (reason) {
-    if (!this.bvOn) return;
+    if (!this.bvOn) return false;
     this.bvOn = false;
     this.bvTripped = true;
     this.bus.emit('bv:tripped', { reason: reason || 'перегрузка' });
     this.bus.emit('bv:changed', { on: false, tripped: true });
+    return true;
   };
 
   Electrical.prototype.update = function (dt, ctx) {
@@ -98,6 +101,7 @@
 
   Electrical.prototype._fail = function (id, msg) {
     this.bus.emit('electrical:fail', { id: id, message: msg });
+    return false;
   };
 
   SIM.systems.Electrical = Electrical;
