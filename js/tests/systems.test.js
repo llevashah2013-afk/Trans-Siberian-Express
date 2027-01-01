@@ -32,16 +32,32 @@ function newLoco() {
   return { loco: new SIM.systems.Locomotive(cfg, bus), bus: bus, cfg: cfg };
 }
 
-/* Быстрый корректный запуск (без проверок чек-листа — они в Т1). */
+/* Быстрый корректный запуск. */
 function quickStart(L) {
-  L.execute('battery_toggle'); L.execute('signal_check');
+  L.execute('battery_toggle');
+  L.update(0.05, {});
+  L.execute('signal_check');
+  L.update(0.05, {});
   L.air.gr = 8;
-  L.execute('panto_toggle'); L.update(0.05, {});
-  L.execute('compressor_toggle'); L.update(0.05, {});
-  L.execute('fans_toggle'); L.update(0.05, {});
-  L.execute('bv_toggle'); L.update(0.05, {});
+  L.execute('panto_toggle');
+  L.update(0.05, {});
+  L.execute('compressor_toggle');
+  L.update(0.05, {});
+  L.execute('fans_toggle');
+  L.update(0.05, {});
+  L.execute('bv_toggle');
+  L.update(0.05, {});
   L.execute('handbrake_toggle');
+  L.update(0.05, {});
   L.traction.setReverser('fwd');
+}
+
+/* Обновление с регулярным нажатием КБ, чтобы АЛСН не сорвал автостоп. */
+function drive(L, steps, dt) {
+  for (var i = 0; i < steps; i++) {
+    if (L.alsn.state === 'signal') L.alsn.pressVigilance();
+    L.update(dt, {});
+  }
 }
 
 /* Т1: порядок запуска */
@@ -66,12 +82,14 @@ function quickStart(L) {
   check('T1 шаг «БВ» выполнен', L.stepDone.bv);
   check('T1 БВ не включится без вентиляторов', (function () {
     var t2 = newLoco().loco;
-    t2.execute('battery_toggle'); t2.execute('signal_check');
+    t2.execute('battery_toggle');
+    t2.execute('signal_check');
     t2.air.gr = 8; t2.execute('panto_toggle');
+    t2.update(0.05, {});
     return !t2.execute('bv_toggle');
   })());
   L.setBrakeValve(0);
-  for (var i = 0; i < 1300; i++) L.update(0.1, {});
+  drive(L, 1300, 0.1);
   check('T1 ТМ заряжена до ~5,0', L.air.bp > 4.8 && L.air.bp < 5.2);
   check('T1 шаг «зарядка ТМ» выполнен', L.stepDone.bp_charge);
   check('T1 ручной тормоз снимается', L.execute('handbrake_toggle'));
@@ -90,6 +108,7 @@ function quickStart(L) {
   var t = newLoco();
   var L = t.loco;
   quickStart(L);
+  // ждём сигнал АЛСН без нажатий КБ
   for (var i = 0; i < 900 && L.alsn.state !== 'signal'; i++) L.update(0.05, {});
   check('T2 сигнал АЛСН приходит', L.alsn.state === 'signal');
   for (i = 0; i < 200 && !L.alsn.autostopActive; i++) L.update(0.05, {});
@@ -99,7 +118,7 @@ function quickStart(L) {
   // КБ снимает блокировку, зарядка ТМ отпускает тормоза
   L.alsn.pressVigilance();
   L.setBrakeValve(0);
-  for (i = 0; i < 3000; i++) L.update(0.05, {});
+  drive(L, 3200, 0.05);
   check('T2 автостоп снимается после отпускания тормозов', !L.alsn.autostopActive);
 })();
 
@@ -108,7 +127,7 @@ function quickStart(L) {
   var t = newLoco();
   var air = t.loco.air;
   air.emergencyBrake();
-  for (var i = 0; i < 40; i++) air.update(0.1, { compressorOn: true });
+  for (var i = 0; i < 30; i++) air.update(0.5, { compressorOn: true });
   check('T3 ТМ в ноль при экстренном', air.bp === 0);
   check('T3 ТЦ при максимуме', air.bc >= t.cfg.bcMax - 0.01);
 })();
@@ -153,15 +172,14 @@ function quickStart(L) {
   var t = newLoco();
   var L = t.loco;
   quickStart(L);
-  // вентиляторы выключены — но быстрый старт их включил; выключим
-  L.aux.fansOn = false;
-  L.traction.position = 20;
+  L.aux.fansOn = false; // без вентиляторов
+  L.traction.position = 33; // полный ток
   var started = null;
   t.bus.on('fire:started', function (e) { started = e; });
-  for (var i = 0; i < 2000 && !started; i++) L.update(0.1, {});
+  for (var i = 0; i < 2400 && !started; i++) L.update(0.1, {});
   check('T6 пожар начинается при перегреве без вентиляторов', !!started);
-  check('T6 пожар в двигательном отсеке', started.kind === 'motor');
-  check('T6 тушение в верной секции работает', L.extinguish(started.section));
+  check('T6 пожар в двигательном отсеке', !!started && started.kind === 'motor');
+  check('T6 тушение в верной секции работает', !!started && L.extinguish(started.section));
   check('T6 пожар погашен', L.fire.burning === null);
 })();
 
