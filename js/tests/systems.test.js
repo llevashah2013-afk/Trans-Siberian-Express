@@ -176,7 +176,7 @@ function drive(L, steps, dt) {
   L.traction.position = 33; // полный ток
   var started = null;
   t.bus.on('fire:started', function (e) { started = e; });
-  for (var i = 0; i < 2400 && !started; i++) L.update(0.1, {});
+  drive(L, 2400, 0.1);
   check('T6 пожар начинается при перегреве без вентиляторов', !!started);
   check('T6 пожар в двигательном отсеке', !!started && started.kind === 'motor');
   check('T6 тушение в верной секции работает', !!started && L.extinguish(started.section));
