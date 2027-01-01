@@ -370,6 +370,7 @@
     this.camRig.update(dtFrame, {
       posM: s.posM, speedKmh: s.speedKmh, walkMove: this._walkMove.bind(this),
     });
+    this.scene.render();
 
     this.hud.update(s, this.state);
     this.hud.setChecklist(this.loco.checklistState());
