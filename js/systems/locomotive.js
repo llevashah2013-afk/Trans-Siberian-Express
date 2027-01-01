@@ -6,18 +6,16 @@
   SIM.systems = SIM.systems || {};
 
   var STEPS = [
-    { id: 'battery',        label: 'АБ — аккумуляторная батарея',   key: 'B' },
-    { id: 'signal_check',   label: 'Проверка сигнализации',          key: 'N' },
-    { id: 'panto',          label: 'Поднять токоприёмник',           key: 'P' },
-    { id: 'compressor',     label: 'Мотор-компрессор (МК)',          key: 'M' },
-    { id: 'fans',           label: 'Мотор-вентиляторы',              key: 'V' },
-    { id: 'bv',             label: 'Быстродействующий выключатель (БВ)', key: 'Q' },
-    { id: 'bp_charge',      label: 'Зарядить ТМ до 5,0 кгс/см² (кран Z)', key: 'Z' },
-    { id: 'release',        label: 'Отпустить тормоза, снять ручной (H)', key: 'H' },
-    { id: 'first_pos',      label: 'Первая позиция контроллера (W)',  key: 'W' },
+    { id: 'battery',      label: 'АБ — аккумуляторная батарея',        key: 'B' },
+    { id: 'signal_check', label: 'Проверка сигнализации',               key: 'N' },
+    { id: 'panto',        label: 'Поднять токоприёмник',                key: 'P' },
+    { id: 'compressor',   label: 'Мотор-компрессор (МК)',               key: 'M' },
+    { id: 'fans',         label: 'Мотор-вентиляторы',                   key: 'V' },
+    { id: 'bv',           label: 'Быстродействующий выключатель (БВ)',  key: 'Q' },
+    { id: 'bp_charge',    label: 'Зарядить ТМ до 5,0 кгс/см² (кран Z)', key: 'Z' },
+    { id: 'release',      label: 'Отпустить тормоза, снять ручной (H)', key: 'H' },
+    { id: 'first_pos',    label: 'Первая позиция контроллера (W)',      key: 'W' },
   ];
-
-  var ORDER = ['battery', 'signal_check', 'panto', 'compressor', 'fans', 'bv'];
 
   function Locomotive(cfg, bus) {
     this.cfg = cfg;
@@ -39,6 +37,10 @@
     bus.on('alsn:autostop', function () {
       self.air.emergencyBrake();
       self.traction.releaseAll();
+    });
+    // после нажатия КБ автостоп можно растормаживать зарядкой ТМ
+    bus.on('alsn:confirmed', function () {
+      if (self.air.emergency) self.air.releaseEmergency();
     });
     bus.on('brake:emergency', function () {
       self.traction.releaseAll();
@@ -65,8 +67,7 @@
         if (!this.stepDone.signal_check) return this._reject('Сначала проверь сигнализацию (N)');
         return this.el.togglePanto();
       case 'compressor_toggle':
-        if (this.stepDone.panto) return this.aux.toggleCompressor();
-        return this.aux.toggleCompressor(); // без пантографа всё равно не включится
+        return this.aux.toggleCompressor();
       case 'fans_toggle':
         return this.aux.toggleFans();
       case 'bv_toggle':
@@ -101,25 +102,26 @@
 
     el.update(dt, { motorCurrent: tr.motorCurrent });
     aux.update(dt, { gr: air.gr });
-    air.update(dt, { compressorOn: aux.compressorOn });
+    air.update(dt, {
+      compressorOn: aux.compressorOn,
+      auxCompressor: el.batteryOn && air.gr < this.cfg.grPantoMin,
+    });
     tr.update(dt, {
       speedKmh: ctx ? ctx.speedKmh : 0,
       alsnCut: this.alsn.autostopActive,
     });
     this.alsn.update(dt, { brakeReleased: air.bc <= 0.1 });
-    this.fire.update(dt, { fansOn: aux.fansOn && this.damage.condition('fans') > 0, motorCurrent: tr.motorCurrent });
+    this.fire.update(dt, {
+      fansOn: aux.fansOn && this.damage.condition('fans') > 0,
+      motorCurrent: tr.motorCurrent,
+    });
 
     this._updateChecklist();
   };
 
   Locomotive.prototype._updateChecklist = function () {
     var d = this.stepDone;
-    // каскадный сброс: если выключили что-то из включённого — шаги сгорают
-    if (!this.el.batteryOn) { d.signal_check = false; d.panto = false; d.compressor = false; d.fans = false; d.bv = false; }
-    if (!this.el.pantoRaised) { d.compressor = false; d.fans = false; d.bv = false; }
-    if (!this.aux.compressorEnabled) d.fans = false;
-    if (!this.aux.fansOn) d.bv = false;
-    if (!this.el.bvOn) d.bp_charge = false;
+    var air = this.air;
 
     d.battery = this.el.batteryOn;
     d.signal_check = d.signal_check && this.el.batteryOn;
