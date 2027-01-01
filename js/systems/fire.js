@@ -11,10 +11,11 @@
     this.bus = bus;
     this.aux = aux;
     this.damage = damage;
-    this.heat = 0;           // 0..100+ накапливается от перегрева ТЭД
-    this.burning = null;     // { section: 0|1, kind: 'motor'|'mech' }
+    this.heat = 0;
+    this.burning = null;
     this.burnTime = 0;
-    this._escalated = 0;     // сколько предупреждений уже выдано
+    this._escalated = 0;
+    this._bvFired = false;
   }
 
   Fire.prototype.update = function (dt, ctx) {
@@ -28,7 +29,6 @@
       } else {
         this.heat = Math.max(0, this.heat - c.fireHeatCool * dt);
       }
-      // редкий случайный пожар при долгой езде без вентиляторов
       if (!fansOn && current > 250 && Math.random() < 0.00006 * dt) {
         this._start('motor');
         return;
@@ -37,7 +37,6 @@
       return;
     }
 
-    // --- пожар горит ---
     this.burnTime += dt;
     if (this.burning.kind === 'motor') {
       this.damage.wear('motors', 2.5 * dt);
@@ -51,25 +50,14 @@
         this.bus.emit('fire:escalated', { message: 'Пожар охватывает секцию! Тушите немедленно', critical: true });
       }
     }
-    if (stage >= 1 && this.burning.kind === 'motor') {
-      // БВ уходит в защиту
-      if (this.burnTime > 60) this._forceBV();
+    if (stage >= 2 && this.burning.kind === 'motor' && !this._bvFired) {
+      this._bvFired = true;
+      this.bus.emit('fire:tripBV', {});
     }
     if (this.burnTime > c.fireFailSec) {
       this.bus.emit('fire:burnedOut', { section: this.burning.section });
     }
   };
-
-  Fire.prototype._forceBV = (function () {
-    var fired = false;
-    return function () {
-      if (fired) return;
-      fired = true;
-      var self = this;
-      this.bus.on('fire:extinguished', function () { fired = false; });
-      this.bus.emit('fire:tripBV', {});
-    };
-  })();
 
   Fire.prototype._start = function (kind) {
     if (this.burning) return;
@@ -77,6 +65,7 @@
     this.burning = { section: section, kind: kind };
     this.burnTime = 0;
     this._escalated = 0;
+    this._bvFired = false;
     this.bus.emit('fire:started', { section: section, kind: kind });
   };
 
@@ -86,6 +75,7 @@
       this.burning = null;
       this.burnTime = 0;
       this.heat = Math.min(this.heat, 30);
+      this._bvFired = false;
       this.bus.emit('fire:extinguished', { section: section });
       return true;
     }
