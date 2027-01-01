@@ -23,25 +23,27 @@
 
   Traction.prototype.step = function (dir) {
     var p = this.position + dir;
-    if (p < 0 || p > this.cfg.controllerSteps) return;
+    if (p < 0 || p > this.cfg.controllerSteps) return false;
     if (p > 0 && this.reverser === 'none') {
       this.bus.emit('traction:rejected', { message: 'Сначала выбери направление реверсивной рукояткой (A/D)' });
-      return;
+      return false;
     }
     if (p > 0 && !this.el.bvOn) {
       this.bus.emit('traction:rejected', { message: 'Отказ: БВ выключен, тяги нет' });
-      return;
+      return false;
     }
     this.position = p;
+    return true;
   };
 
   Traction.prototype.setReverser = function (dir) {
     if (dir !== 'none' && this.position > 0) {
       this.bus.emit('traction:rejected', { message: 'Реверс переключается только на нулевой позиции' });
-      return;
+      return false;
     }
     this.reverser = dir;
     this.bus.emit('reverser:changed', { dir: dir });
+    return true;
   };
 
   Traction.prototype.releaseAll = function () {
@@ -50,7 +52,7 @@
 
   Traction.prototype.update = function (dt, ctx) {
     var c = this.cfg;
-    var speedKmh = ctx ? ctx.speedKmh : 0;
+    var speedKmh = ctx && ctx.speedKmh != null ? ctx.speedKmh : 0;
     var blocked = !this.el.bvOn || !this.el.pantoRaised || this.air.emergency ||
       (ctx && ctx.alsnCut) || this.damage.condition('motors') <= 0;
 
@@ -64,7 +66,7 @@
       this.motorCurrent = Math.min(c.tripCurrentA, base * speedFactor * bvEff * motorEff);
 
       var stepFactor = Math.pow(this.position / c.controllerSteps, 1.15);
-      var powerCap = 3.6 * c.powerKw * 1000 / Math.max(speedKmh, 1) ;
+      var powerCap = 3.6 * c.powerKw * 1000 / Math.max(speedKmh, 1);
       var f = Math.min(c.fStartN, powerCap) * stepFactor * motorEff;
       // ограничение сцепления
       var adhesion = c.adhesion * c.locoMassT * 1000 * 9.81;
