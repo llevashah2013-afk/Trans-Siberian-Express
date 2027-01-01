@@ -38,9 +38,12 @@
       self.air.emergencyBrake();
       self.traction.releaseAll();
     });
-    // после нажатия КБ автостоп можно растормаживать зарядкой ТМ
-    bus.on('alsn:confirmed', function () {
-      if (self.air.emergency) self.air.releaseEmergency();
+    // нажатие КБ при автостопе снимает блокировку тяги; тормоза отпускаются
+    // только после восстановления ТМ (как на реальной ВЛ-80)
+    bus.on('alsn:pressed', function () {
+      if (self.alsn.autostopActive && self.air.emergency) {
+        self.air.releaseEmergency();
+      }
     });
     bus.on('brake:emergency', function () {
       self.traction.releaseAll();
@@ -58,20 +61,20 @@
       case 'battery_toggle':
         return this.el.toggleBattery();
       case 'signal_check':
-        if (!this.stepDone.battery) return this._reject('Сначала включи АБ (B)');
+        if (!this.el.batteryOn) return this._reject('Сначала включи АБ (B)');
         this.signalChecked = true;
         this.bus.emit('signal:checked', {});
         return true;
       case 'panto_toggle':
-        if (!this.stepDone.battery) return this._reject('Сначала включи АБ (B)');
-        if (!this.stepDone.signal_check) return this._reject('Сначала проверь сигнализацию (N)');
+        if (!this.el.batteryOn) return this._reject('Сначала включи АБ (B)');
+        if (!this.signalChecked) return this._reject('Сначала проверь сигнализацию (N)');
         return this.el.togglePanto();
       case 'compressor_toggle':
         return this.aux.toggleCompressor();
       case 'fans_toggle':
         return this.aux.toggleFans();
       case 'bv_toggle':
-        if (!this.stepDone.fans) return this._reject('По инструкции: сначала включи вентиляторы (V)');
+        if (!this.aux.fansOn) return this._reject('По инструкции: сначала включи вентиляторы (V)');
         return this.el.toggleBV();
       case 'handbrake_toggle':
         this.air.toggleHandbrake();
@@ -98,13 +101,13 @@
   };
 
   Locomotive.prototype.update = function (dt, ctx) {
-    var el = this.el, aux = this.aux, air = this.air, tr = this.traction;
+    var air = this.air, tr = this.traction;
 
-    el.update(dt, { motorCurrent: tr.motorCurrent });
-    aux.update(dt, { gr: air.gr });
+    this.el.update(dt, { motorCurrent: tr.motorCurrent });
+    this.aux.update(dt, { gr: air.gr });
     air.update(dt, {
-      compressorOn: aux.compressorOn,
-      auxCompressor: el.batteryOn && air.gr < this.cfg.grPantoMin,
+      compressorOn: this.aux.compressorOn,
+      auxCompressor: this.el.batteryOn && air.gr < this.cfg.grPantoMin,
     });
     tr.update(dt, {
       speedKmh: ctx ? ctx.speedKmh : 0,
@@ -112,7 +115,7 @@
     });
     this.alsn.update(dt, { brakeReleased: air.bc <= 0.1 });
     this.fire.update(dt, {
-      fansOn: aux.fansOn && this.damage.condition('fans') > 0,
+      fansOn: this.aux.fansOn && this.damage.condition('fans') > 0,
       motorCurrent: tr.motorCurrent,
     });
 
