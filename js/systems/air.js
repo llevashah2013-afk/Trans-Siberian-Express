@@ -1,6 +1,7 @@
 /* Пневматика: ГР (главный резервуар), ТМ (тормозная магистраль), ТЦ (тормозные цилиндры).
    Кран машиниста: 0 — отпуск/зарядка, 0.5 — поездное, 1.0 — полное служебное.
-   Экстренное торможение — отдельная команда. */
+   Экстренное торможение — отдельная команда.
+   Вспомогательный компрессор (от АБ) медленно накачивает ГР для подъёма пантографа. */
 (function (NS) {
   'use strict';
   var SIM = NS.SIM = NS.SIM || {};
@@ -10,12 +11,12 @@
     this.cfg = cfg;
     this.bus = bus;
     this.damage = damage;
-    this.gr = 0;           // главный резервуар
-    this.bp = 0;           // тормозная магистраль
-    this.bc = 0;           // тормозной цилиндр
-    this.brakeValve = 0.5; // положение крана машиниста (0..1)
+    this.gr = 0;
+    this.bp = 0;
+    this.bc = 0;
+    this.brakeValve = 0.5;
     this.emergency = false;
-    this.handbrake = true; // локомотив поставлен на ручной до запуска
+    this.handbrake = true;
   }
 
   Air.prototype.setBrakeValve = function (v) {
@@ -45,7 +46,10 @@
 
     // --- ГР ---
     if (compressorOn && this.gr < c.grMax) {
-      this.gr = Math.min(c.grMax, this.gr + c.grCompressRate * valveEff * dt);
+      this.gr = Math.min(c.grMax, this.gr + c.grCompressRate * dt);
+    } else if (ctx && ctx.auxCompressor && this.gr < c.grPantoMin + 0.3) {
+      // вспомогательный компрессор от АБ: только для подъёма пантографа
+      this.gr = Math.min(c.grPantoMin + 0.3, this.gr + 0.02 * dt);
     } else {
       this.gr = Math.max(0, this.gr - c.grLeak * dt);
     }
@@ -65,16 +69,20 @@
     }
 
     // --- ТЦ ---
+    var wasBc = this.bc;
     if (this.emergency) {
       this.bc = Math.min(c.bcMax, this.bc + c.bcApplyRate * dt);
     } else if (this.bp < c.bpService - 0.25) {
       var target = (c.bpService - this.bp) / c.bpService * c.bcFullService;
       if (this.bc < target) this.bc = Math.min(target, this.bc + c.bcApplyRate * dt);
     } else if (this.brakeValve < 0.45) {
-      // отпуск при зарядке
       this.bc = Math.max(0, this.bc - c.bcReleaseRate * dt);
     }
     // при поездном положении ТЦ держит давление (упрощение, сверить по книге)
+
+    // события торможения
+    if (wasBc < 0.2 && this.bc >= 0.2) this.bus.emit('brake:applied', {});
+    if (wasBc >= 0.2 && this.bc < 0.2) this.bus.emit('brake:released', {});
   };
 
   /* Тормозная сила состава, Н. */

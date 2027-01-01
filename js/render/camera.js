@@ -1,4 +1,4 @@
-/* Камера: режимы «кабина» и «ходьба». Pointer Lock для мыши. */
+/* Камера: режимы «кабина», «ходьба» и внешний обзор. Pointer Lock для мыши. */
 (function (NS) {
   'use strict';
   var SIM = NS.SIM = NS.SIM || {};
@@ -18,7 +18,7 @@
     this.mode = mode;
   };
 
-  /* ctx: { posM, walkBounds } — walkBounds вычисляет игра (границы движения). */
+  /* ctx: { posM, speedKmh, walkMove } — движение в ходьбе делегируется игре. */
   CameraRig.prototype.update = function (dt, ctx) {
     var look = this.input.consumeLook();
     var sens = 0.0022;
@@ -28,11 +28,10 @@
     var eye = new THREE.Vector3();
 
     if (this.mode === 'cab' && ctx) {
-      var c = SIM.data.VL80;
       eye.set(-0.55, 1.9, ctx.posM - 3.4);
       // покачивание на скорости
       var v = ctx.speedKmh / 100;
-      this.swing += (this.swing - (ctx.speedKmh > 1 ? Math.sin(ctx.posM * 0.35) * 0.012 * v : 0)) * Math.min(1, dt * 3);
+      this.swing += ((ctx.speedKmh > 1 ? Math.sin(ctx.posM * 0.35) * 0.012 * v : 0) - this.swing) * Math.min(1, dt * 3);
       eye.x += this.swing;
     } else if (this.mode === 'walk' && ctx) {
       this._walkMove(dt, ctx);
@@ -55,10 +54,10 @@
     var speed = (k.ShiftLeft || k.ShiftRight) ? 5.5 : 2.6;
     var fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     var dx = 0, dz = 0;
-    if (k.KeyU) { dz += fx * speed * dt; dx += fz * speed * dt; }
-    if (k.KeyJ) { dz -= fx * speed * dt; dx -= fz * speed * dt; }
-    if (k.KeyH) { dx += fz * speed * dt; dz -= fx * speed * dt; }
-    if (k.KeyL) { dx -= fz * speed * dt; dz += fx * speed * dt; }
+    if (k.KeyW) { dz += fz * speed * dt; dx += fx * speed * dt; }
+    if (k.KeyS) { dz -= fz * speed * dt; dx -= fx * speed * dt; }
+    if (k.KeyA) { dx += fz * speed * dt; dz -= fx * speed * dt; }
+    if (k.KeyD) { dx -= fz * speed * dt; dz += fx * speed * dt; }
     if (ctx && ctx.walkMove) ctx.walkMove(dx, dz);
   };
 
